@@ -1,5 +1,5 @@
 import { formatCredit } from "../game/credits";
-import { countOwnedTiles } from "../game/map";
+import { selectOwnedTileCount } from "../game/selectors";
 import type { GameState } from "../game/types";
 
 type PlayerPanelProps = {
@@ -17,7 +17,7 @@ export default function PlayerPanel({ state }: PlayerPanelProps) {
           <div className={`player-card player-${player.id}`} key={player.id}>
             <div>
               <strong>{player.name}</strong>
-              <span>{countOwnedTiles(state.tiles, player.id)} tiles</span>
+              <span>{selectOwnedTileCount(state, player.id)} tiles</span>
             </div>
             <b>{formatCredit(player.creditBalance)}</b>
           </div>

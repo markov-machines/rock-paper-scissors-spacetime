@@ -24,4 +24,13 @@ describe("initial game state", () => {
       true,
     );
   });
+
+  it("creates non-square configured maps through the same game state path", () => {
+    const state = createInitialGame({ mapKind: "triangle", sideLength: 3 });
+
+    expect(state.map.kind).toBe("triangle");
+    expect(state.map.sideLength).toBe(3);
+    expect(Object.values(state.tiles)).toHaveLength(9);
+    expect(Object.values(state.map.tiles).every((tile) => tile.geometry.points.length === 3)).toBe(true);
+  });
 });

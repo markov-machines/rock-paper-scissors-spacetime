@@ -98,8 +98,8 @@ For each occupied tile:
 - Inspect occupied adjacent tiles.
 - A conquering neighbor is a neighbor whose object beats the current tile object.
 - Empty neutral neighbors do not affect automata.
-- If fewer than two conquering neighbors exist, the tile does not change.
-- If at least two conquering neighbors exist, the tile object changes to the conquering object.
+- If no conquering neighbors exist, the tile does not change.
+- If one or more conquering neighbors exist, the tile object changes to the conquering object.
 - If one player owns more than half of the conquering neighbors, tile ownership changes to that player.
 - If no player has more than half of the conquering neighbors, ownership remains unchanged.
 
@@ -232,7 +232,7 @@ Add table-driven tests for:
 - Two-object placement winner.
 - Three-object cycle cancellation.
 - Multi-player winning-object tie.
-- Automata threshold of at least two conquering neighbors.
+- Automata transition with one or more conquering neighbors.
 - Automata ownership majority.
 - Automata tied ownership preserving previous owner.
 - Neutral tiles being ignored by automata.

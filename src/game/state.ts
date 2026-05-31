@@ -1,14 +1,27 @@
 import { normalizeConfig } from "./config";
-import { generateSquareGrid, tileId } from "./map";
+import { generateTileMap } from "./map";
 import { objectLabel, rpsObjects } from "./rps";
-import type { GameConfig, GameEvent, GameState, PlayerState, TileId, TileState } from "./types";
+import type {
+  GameConfig,
+  GameEvent,
+  GameEventSpec,
+  GameState,
+  PlayerState,
+  TileId,
+  TileOccupancy,
+} from "./types";
 
 type RandomSource = () => number;
 
-const event = (turn: number, message: string, index: number): GameEvent => ({
+const toEventSpec = (event: GameEventSpec | string): GameEventSpec =>
+  typeof event === "string" ? { kind: "placement.draw", message: event } : event;
+
+const event = (turn: number, spec: GameEventSpec, index: number): GameEvent => ({
   id: `event-${turn}-${index}`,
   turn,
-  message,
+  kind: spec.kind,
+  message: spec.message,
+  payload: spec.payload,
 });
 
 export const createPlayers = (config: GameConfig): PlayerState[] =>
@@ -21,40 +34,53 @@ export const createPlayers = (config: GameConfig): PlayerState[] =>
 const randomIndex = (length: number, random: RandomSource): number =>
   Math.min(length - 1, Math.floor(random() * length));
 
-const cornerTileIds = (config: GameConfig): TileId[] => [
-  tileId(0, 0),
-  tileId(config.width - 1, 0),
-  tileId(config.width - 1, config.height - 1),
-  tileId(0, config.height - 1),
-];
-
-const seedTwoPlayerCorners = (
-  tiles: Record<TileId, TileState>,
+const seedTwoPlayerStarts = (
+  tiles: Record<TileId, TileOccupancy>,
   players: PlayerState[],
-  config: GameConfig,
+  startTileIds: TileId[],
   random: RandomSource,
-): { tiles: Record<TileId, TileState>; messages: string[] } => {
+): { tiles: Record<TileId, TileOccupancy>; events: GameEventSpec[] } => {
   if (players.length !== 2) {
-    return { tiles, messages: [] };
+    return { tiles, events: [] };
   }
 
   const seededTiles = { ...tiles };
-  const availableCorners = cornerTileIds(config);
-  const messages = players.map((player) => {
-    const cornerIndex = randomIndex(availableCorners.length, random);
-    const corner = availableCorners.splice(cornerIndex, 1)[0];
+  const availableStarts = [...startTileIds];
+  const events = players.map((player) => {
+    const startIndex = randomIndex(availableStarts.length, random);
+    const startTileId = availableStarts.splice(startIndex, 1)[0];
     const object = rpsObjects[randomIndex(rpsObjects.length, random)];
 
-    seededTiles[corner] = {
-      ...seededTiles[corner],
+    seededTiles[startTileId] = {
+      ...seededTiles[startTileId],
       owner: player.id,
       object,
     };
 
-    return `${player.name} started with ${objectLabel(object)} at ${corner}.`;
+    return {
+      kind: "player.started" as const,
+      message: `${player.name} started with ${objectLabel(object)} at ${startTileId}.`,
+      payload: { playerId: player.id, tileId: startTileId, object },
+    };
   });
 
-  return { tiles: seededTiles, messages };
+  return { tiles: seededTiles, events };
+};
+
+const mapStartedEvent = (config: GameConfig, mapName: string): GameEventSpec => {
+  if (config.mapKind === "square") {
+    return {
+      kind: "game.started",
+      message: `Game started on a ${mapName.toLowerCase()} ${config.width}x${config.height} map.`,
+      payload: { mapKind: config.mapKind, width: config.width, height: config.height },
+    };
+  }
+
+  return {
+    kind: "game.started",
+    message: `Game started on a ${mapName.toLowerCase()} side ${config.sideLength} map.`,
+    payload: { mapKind: config.mapKind, sideLength: config.sideLength },
+  };
 };
 
 export const createInitialGame = (
@@ -63,19 +89,24 @@ export const createInitialGame = (
 ): GameState => {
   const config = normalizeConfig(inputConfig);
   const players = createPlayers(config);
-  const seeded = seedTwoPlayerCorners(generateSquareGrid(config.width, config.height), players, config, random);
+  const tileMap = generateTileMap(config);
+  const seeded = seedTwoPlayerStarts(tileMap.tiles, players, tileMap.map.startTileIds, random);
   return {
     turn: 1,
     config,
+    map: tileMap.map,
     players,
     tiles: seeded.tiles,
     pendingOrders: [],
     log: [
-      event(1, `Game started on a ${config.width}x${config.height} grid.`, 0),
-      ...makeEvents(1, seeded.messages, 1),
+      event(1, mapStartedEvent(config, tileMap.map.name), 0),
+      ...makeEvents(1, seeded.events, 1),
     ],
   };
 };
 
-export const makeEvents = (turn: number, messages: string[], offset = 0): GameEvent[] =>
-  messages.map((message, index) => event(turn, message, offset + index));
+export const makeEvents = (
+  turn: number,
+  specs: Array<GameEventSpec | string>,
+  offset = 0,
+): GameEvent[] => specs.map((spec, index) => event(turn, toEventSpec(spec), offset + index));

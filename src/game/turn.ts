@@ -3,15 +3,19 @@ import { countOwnedTiles } from "./map";
 import { spendOrderCosts, resolvePlacements } from "./placements";
 import { resolveAutomata } from "./automata";
 import { makeEvents } from "./state";
-import type { GameState, PlacementOrder } from "./types";
+import type { GameEventSpec, GameState, PlacementOrder } from "./types";
 
-const incomeMessages = (state: GameState): string[] =>
+const incomeEvents = (state: GameState): GameEventSpec[] =>
   state.players
     .filter((player) => countOwnedTiles(state.tiles, player.id) > 0)
-    .map((player) => `${player.name} gained ${formatCredit(state.config.creditsPerTurn)} credit income.`);
+    .map((player) => ({
+      kind: "income.gained",
+      message: `${player.name} gained ${formatCredit(state.config.creditsPerTurn)} credit income.`,
+      payload: { playerId: player.id },
+    }));
 
 const applyIncome = (state: GameState): GameState => {
-  const messages = incomeMessages(state);
+  const events = incomeEvents(state);
   return {
     ...state,
     players: state.players.map((player) => {
@@ -23,7 +27,7 @@ const applyIncome = (state: GameState): GameState => {
         creditBalance: addCredits(player.creditBalance, state.config.creditsPerTurn),
       };
     }),
-    log: [...state.log, ...makeEvents(state.turn, messages, state.log.length)],
+    log: [...state.log, ...makeEvents(state.turn, events, state.log.length)],
   };
 };
 
@@ -31,17 +35,24 @@ export const finalizeTurn = (
   state: GameState,
   declarations: PlacementOrder[],
 ): GameState => {
-  const declarationMessages =
+  const declarationEvents: GameEventSpec[] =
     declarations.length === 0
-      ? ["Both players passed."]
+      ? [{ kind: "order.pass", message: "Both players passed." }]
       : declarations.map(
-          (order) =>
-            `${state.players.find((player) => player.id === order.playerId)?.name ?? order.playerId} declared an order for ${order.tileId} resolving on turn ${order.resolveTurn}.`,
+          (order) => ({
+            kind: "order.declared",
+            message: `${state.players.find((player) => player.id === order.playerId)?.name ?? order.playerId} declared an order for ${order.tileId} resolving on turn ${order.resolveTurn}.`,
+            payload: {
+              playerId: order.playerId,
+              tileId: order.tileId,
+              resolveTurn: order.resolveTurn,
+            },
+          }),
         );
 
   const paidState = spendOrderCosts({
     ...state,
-    log: [...state.log, ...makeEvents(state.turn, declarationMessages, state.log.length)],
+    log: [...state.log, ...makeEvents(state.turn, declarationEvents, state.log.length)],
   }, declarations);
   const allOrders = [...paidState.pendingOrders, ...declarations];
   const resolvingOrders = allOrders.filter((order) => order.resolveTurn === paidState.turn);

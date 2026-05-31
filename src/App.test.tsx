@@ -77,4 +77,15 @@ describe("App placement QOL", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByLabelText("0 hidden declarations")).toBeInTheDocument();
   });
+
+  it("starts a configured hexagon map from setup", () => {
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText("Map"), { target: { value: "hexagon" } });
+    fireEvent.change(screen.getByLabelText("Side length"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start Configured" }));
+
+    expect(screen.getByRole("img", { name: "Hexagon map" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tile hex:0,0/i })).toBeInTheDocument();
+  });
 });

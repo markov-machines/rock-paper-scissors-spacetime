@@ -1,9 +1,11 @@
 import { credit, formatCredit, sumCredits } from "../game/credits";
-import type { GameConfig, GameState, PlacementOrder } from "../game/types";
+import type { GameConfig, GameState, MapKind, PlacementOrder } from "../game/types";
 
 type SetupDraft = {
+  mapKind: MapKind;
   width: number;
   height: number;
+  sideLength: number;
   startingCredits: number;
   creditsPerTurn: number;
   maxDeferral: number;
@@ -38,6 +40,7 @@ export default function ControlPanel({
   onReset,
 }: ControlPanelProps) {
   const selectedPlayer = state.players.find((player) => player.id === selectedPlayerId);
+  const usesSideLength = setupDraft.mapKind === "triangle" || setupDraft.mapKind === "hexagon";
 
   return (
     <aside className="control-stack">
@@ -109,25 +112,55 @@ export default function ControlPanel({
         </div>
         <div className="setup-grid">
           <label>
-            Width
-            <input
-              min={2}
-              max={8}
-              type="number"
-              value={setupDraft.width}
-              onChange={(event) => onSetupDraft({ ...setupDraft, width: Number(event.target.value) })}
-            />
+            Map
+            <select
+              value={setupDraft.mapKind}
+              onChange={(event) =>
+                onSetupDraft({ ...setupDraft, mapKind: event.target.value as MapKind })
+              }
+            >
+              <option value="square">Square</option>
+              <option value="triangle">Triangle</option>
+              <option value="hexagon">Hexagon</option>
+            </select>
           </label>
-          <label>
-            Height
-            <input
-              min={2}
-              max={8}
-              type="number"
-              value={setupDraft.height}
-              onChange={(event) => onSetupDraft({ ...setupDraft, height: Number(event.target.value) })}
-            />
-          </label>
+          {usesSideLength ? (
+            <label>
+              Side length
+              <input
+                min={2}
+                max={8}
+                type="number"
+                value={setupDraft.sideLength}
+                onChange={(event) =>
+                  onSetupDraft({ ...setupDraft, sideLength: Number(event.target.value) })
+                }
+              />
+            </label>
+          ) : (
+            <>
+              <label>
+                Width
+                <input
+                  min={2}
+                  max={8}
+                  type="number"
+                  value={setupDraft.width}
+                  onChange={(event) => onSetupDraft({ ...setupDraft, width: Number(event.target.value) })}
+                />
+              </label>
+              <label>
+                Height
+                <input
+                  min={2}
+                  max={8}
+                  type="number"
+                  value={setupDraft.height}
+                  onChange={(event) => onSetupDraft({ ...setupDraft, height: Number(event.target.value) })}
+                />
+              </label>
+            </>
+          )}
           <label>
             Start
             <input
@@ -171,8 +204,10 @@ export default function ControlPanel({
           type="button"
           onClick={() =>
             onReset({
+              mapKind: setupDraft.mapKind,
               width: setupDraft.width,
               height: setupDraft.height,
+              sideLength: setupDraft.sideLength,
               startingCredits: credit(Math.max(0, Math.round(setupDraft.startingCredits))),
               creditsPerTurn: credit(Math.max(0, Math.round(setupDraft.creditsPerTurn))),
               maxDeferral: setupDraft.maxDeferral,

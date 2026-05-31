@@ -1,7 +1,14 @@
 import { beats, objectLabel } from "./rps";
-import type { AutomataResolution, GameState, PlayerId, TileId, TileState } from "./types";
+import type {
+  AutomataResolution,
+  GameEventSpec,
+  GameState,
+  PlayerId,
+  TileId,
+  TileOccupancy,
+} from "./types";
 
-const cloneTiles = (tiles: Record<TileId, TileState>): Record<TileId, TileState> =>
+const cloneTiles = (tiles: Record<TileId, TileOccupancy>): Record<TileId, TileOccupancy> =>
   Object.fromEntries(Object.entries(tiles).map(([id, tile]) => [id, { ...tile }]));
 
 const majorityOwner = (owners: PlayerId[]): PlayerId | null => {
@@ -23,17 +30,18 @@ const playerName = (state: GameState, playerId: PlayerId): string =>
 
 export const resolveAutomata = (state: GameState): AutomataResolution => {
   const nextTiles = cloneTiles(state.tiles);
-  const events: string[] = [];
+  const events: GameEventSpec[] = [];
 
   for (const tile of Object.values(state.tiles)) {
+    const definition = state.map.tiles[tile.id];
     if (!tile.object) {
       continue;
     }
 
-    const conqueringNeighbors = tile.neighbors
+    const conqueringNeighbors = (definition?.neighbors ?? [])
       .map((neighborId) => state.tiles[neighborId])
       .filter(
-        (neighbor): neighbor is TileState =>
+        (neighbor): neighbor is TileOccupancy =>
           Boolean(neighbor?.object && neighbor.owner && beats(neighbor.object, tile.object!)),
       );
 
@@ -48,11 +56,17 @@ export const resolveAutomata = (state: GameState): AutomataResolution => {
       object: firstConqueror.object,
       owner: ownerWinner ?? tile.owner,
     };
-    events.push(
-      `${tile.id} became ${objectLabel(firstConqueror.object!)} by automata${
+    events.push({
+      kind: "automata.changed",
+      message: `${tile.id} became ${objectLabel(firstConqueror.object!)} by automata${
         ownerWinner ? ` for ${playerName(state, ownerWinner)}` : ""
       }.`,
-    );
+      payload: {
+        tileId: tile.id,
+        object: firstConqueror.object!,
+        owner: ownerWinner,
+      },
+    });
   }
 
   return { tiles: nextTiles, events };

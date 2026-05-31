@@ -95,91 +95,85 @@ button {
   background: #dfe8e2;
 }
 
-.board-grid {
-  display: grid;
-  gap: 8px;
-  min-width: max-content;
+.board-map {
+  display: block;
+  min-width: 31rem;
+  max-height: 62vh;
 }
 
 .tile {
-  position: relative;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 6px;
-  width: 100%;
-  min-width: 4.8rem;
-  aspect-ratio: 1;
-  padding: 8px;
-  border: 2px solid #b6c1ba;
-  border-radius: 8px;
   color: #18201d;
-  background: #fbfcfa;
-  text-align: left;
+  cursor: pointer;
+}
+
+.tile-shape {
+  fill: #fbfcfa;
+  stroke: #b6c1ba;
+  stroke-linejoin: round;
+  stroke-width: 0.035;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    transform 140ms ease;
+    fill 140ms ease,
+    stroke 140ms ease,
+    stroke-width 140ms ease;
 }
 
-.tile:hover,
+.tile:hover .tile-shape,
+.tile:focus-visible .tile-shape {
+  stroke: #466a5b;
+  stroke-width: 0.055;
+}
+
 .tile:focus-visible {
-  border-color: #466a5b;
   outline: none;
-  box-shadow: 0 0 0 3px rgb(70 106 91 / 18%);
 }
 
-.tile-selected {
-  border-color: #18201d;
-  box-shadow: inset 0 0 0 2px #ffffff;
+.tile-selected .tile-shape {
+  stroke: #18201d;
+  stroke-width: 0.07;
 }
 
-.owner-p1 {
-  background: #e8f0ff;
-  border-color: #88a7df;
+.owner-p1 .tile-shape {
+  fill: #e8f0ff;
+  stroke: #88a7df;
 }
 
-.owner-p2 {
-  background: #fff0e4;
-  border-color: #e0a272;
+.owner-p2 .tile-shape {
+  fill: #fff0e4;
+  stroke: #e0a272;
 }
 
 .tile-coordinate,
 .tile-owner {
-  color: #56635d;
-  font-size: 0.75rem;
+  fill: #56635d;
+  font-size: 0.105px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 .tile-object {
-  place-self: center;
-  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  fill: #18201d;
+  font-size: 0.28px;
   font-weight: 800;
-  line-height: 1;
+  pointer-events: none;
+}
+
+.tile-compact .tile-object {
+  font-size: 0.18px;
+}
+
+.tile-compact .tile-owner {
+  font-size: 0.09px;
 }
 
 .tile-markers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  min-height: 1.3rem;
-}
-
-.marker {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.25rem;
-  padding: 1px 5px;
-  border-radius: 999px;
-  color: #ffffff;
-  font-size: 0.65rem;
+  fill: #26483a;
+  font-size: 0.095px;
   font-weight: 700;
+  pointer-events: none;
 }
 
-.marker-p1 {
-  background: #315b9b;
-}
-
-.marker-p2 {
-  background: #a65326;
+.tile-compact .tile-markers {
+  font-size: 0.08px;
 }
 
 .panel {
@@ -525,13 +519,8 @@ input {
     padding: 8px;
   }
 
-  .board-grid {
-    gap: 6px;
-  }
-
-  .tile {
-    min-width: 4.4rem;
-    padding: 6px;
+  .board-map {
+    min-width: 26rem;
   }
 
   .event-log li {

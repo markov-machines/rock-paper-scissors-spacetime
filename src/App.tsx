@@ -5,30 +5,35 @@ import EventLog from "./ui/EventLog";
 import PlacementModal from "./ui/PlacementModal";
 import PlayerPanel from "./ui/PlayerPanel";
 import { defaultConfig } from "./game/config";
-import { validatePlacement } from "./game/placements";
-import { createInitialGame } from "./game/state";
-import { finalizeTurn } from "./game/turn";
-import type { GameConfig, PlacementOrder, PlacementRequest, RpsObject, TileId } from "./game/types";
+import { selectOrderedTileViews, selectResolvingOrders, selectTileView } from "./game/selectors";
+import { applyGameAction, createGameSession } from "./game/session";
+import type { GameConfig, GameState, MapKind, PlacementRequest, RpsObject, TileId } from "./game/types";
 
 type SetupDraft = {
+  mapKind: MapKind;
   width: number;
   height: number;
+  sideLength: number;
   startingCredits: number;
   creditsPerTurn: number;
   maxDeferral: number;
 };
 
 const configToDraft = (config: GameConfig): SetupDraft => ({
+  mapKind: config.mapKind,
   width: config.width,
   height: config.height,
+  sideLength: config.sideLength,
   startingCredits: config.startingCredits.numerator / config.startingCredits.denominator,
   creditsPerTurn: config.creditsPerTurn.numerator / config.creditsPerTurn.denominator,
   maxDeferral: config.maxDeferral,
 });
 
+const firstTileId = (gameState: GameState): TileId =>
+  selectOrderedTileViews(gameState)[0]?.id ?? "";
+
 export default function App() {
-  const [state, setState] = useState(() => createInitialGame());
-  const [declarations, setDeclarations] = useState<PlacementOrder[]>([]);
+  const [session, setSession] = useState(() => createGameSession());
   const [selectedTileId, setSelectedTileId] = useState<TileId>("0,0");
   const [selectedPlayerId, setSelectedPlayerId] = useState("p1");
   const [selectedObject, setSelectedObject] = useState<RpsObject>("rock");
@@ -37,8 +42,11 @@ export default function App() {
   const [validationMessage, setValidationMessage] = useState("");
   const [placementModalOpen, setPlacementModalOpen] = useState(false);
 
+  const state = session.game;
+  const declarations = session.draftOrders;
+
   const pendingResolvingNow = useMemo(
-    () => state.pendingOrders.filter((order) => order.resolveTurn === state.turn).length,
+    () => selectResolvingOrders(state).length,
     [state.pendingOrders, state.turn],
   );
 
@@ -71,7 +79,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [state.players]);
 
-  const selectedTile = state.tiles[selectedTileId];
+  const selectedTile = selectTileView(state, selectedTileId);
 
   const openPlacementModal = useCallback((tileId: TileId) => {
     setSelectedTileId(tileId);
@@ -85,26 +93,25 @@ export default function App() {
   }, []);
 
   const declarePlacement = (request: PlacementRequest): boolean => {
-    const result = validatePlacement(state, declarations, request);
+    const result = applyGameAction(session, { type: "declare-placement", request });
+    setSession(result.state);
     if (!result.ok) {
-      setValidationMessage(result.reason);
+      setValidationMessage(result.error.message);
       return false;
     }
-    setDeclarations((current) => [...current, result.order]);
     setValidationMessage("Hidden order added.");
     return true;
   };
 
   const reset = (config?: Partial<GameConfig>) => {
     const nextConfig = config ?? state.config;
-    const next = createInitialGame(nextConfig);
-    setState(next);
-    setDeclarations([]);
-    setSelectedTileId("0,0");
+    const next = createGameSession(nextConfig);
+    setSession(next);
+    setSelectedTileId(firstTileId(next.game));
     setSelectedPlayerId("p1");
     setSelectedObject("rock");
     setSelectedDeferral(0);
-    setSetupDraft(configToDraft(next.config));
+    setSetupDraft(configToDraft(next.game.config));
     setValidationMessage("");
     setPlacementModalOpen(false);
   };
@@ -136,12 +143,11 @@ export default function App() {
           onSelectedPlayerId={setSelectedPlayerId}
           onSetupDraft={setSetupDraft}
           onRemoveDeclaration={(orderId) => {
-            setDeclarations((current) => current.filter((order) => order.id !== orderId));
+            setSession((current) => applyGameAction(current, { type: "remove-draft-order", orderId }).state);
             setValidationMessage("");
           }}
           onFinalizeTurn={() => {
-            setState((current) => finalizeTurn(current, declarations));
-            setDeclarations([]);
+            setSession((current) => applyGameAction(current, { type: "finalize-turn" }).state);
             setValidationMessage("Declarations revealed and turn resolved.");
           }}
           onReset={reset}
