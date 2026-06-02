@@ -118,6 +118,19 @@ export type GameState = {
   log: GameEvent[];
 };
 
+export type TurnPhase = "lobby" | "staging" | "placement" | "automata";
+
+export type PlacementReveal = {
+  turn: number;
+  resolvingOrders: PlacementOrder[];
+  events: GameEvent[];
+};
+
+export type AutomataReveal = {
+  turn: number;
+  events: GameEvent[];
+};
+
 export type PlacementRequest = {
   playerId: PlayerId;
   tileId: TileId;
